@@ -1,0 +1,1285 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f8f6f1">
+  <meta name="description" content="A Response Lab work sample evaluating two AI rewrites against the same prompt and grading rules, connecting evaluation practice to SFT, RLHF, hill climbing, and reward hacking.">
+  <meta property="og:title" content="Polite, not less precise. — Response Lab">
+  <meta property="og:description" content="Two AI rewrites soften the same request. Only one keeps the deadline. An evidence-based evaluation work sample.">
+  <meta property="og:type" content="article">
+  <title>Polite, not less precise. — Response Lab</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --paper: #f8f6f1;
+      --white: #fffefa;
+      --ink: #221d2b;
+      --muted: #605969;
+      --line: #e4dee9;
+      --plum: #251b34;
+      --violet: #644295;
+      --lilac: #e3d2ff;
+      --lime: #e1f5aa;
+      --sage: #edf1e4;
+      --sage-ink: #34432a;
+      --rose-bg: #f7e7ed;
+      --rose-ink: #81344f;
+      --sans: "Segoe UI", system-ui, sans-serif;
+      --serif: Georgia, "Times New Roman", serif;
+      font-family: var(--sans);
+      color: var(--ink);
+      background: var(--paper);
+      font-synthesis: none;
+      scroll-behavior: smooth;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    body, h1, h2, h3, h4, p, figure, blockquote, ul, ol { margin: 0; }
+    img, svg { display: block; max-width: 100%; }
+    a { color: inherit; }
+    button { font: inherit; }
+    button:not(:disabled) { cursor: pointer; }
+    :focus-visible { outline: 3px solid #8155bd; outline-offset: 4px; }
+    ::selection { background: #e6d6ff; color: var(--ink); }
+    section[id] { scroll-margin-top: 1.5rem; }
+    .wrap { width: min(1184px, calc(100% - 5rem)); margin-inline: auto; }
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+      border: 0;
+    }
+    .skip {
+      position: absolute;
+      z-index: 3;
+      inset: .75rem auto auto .75rem;
+      transform: translateY(-160%);
+      padding: .7rem 1rem;
+      border-radius: .5rem;
+      background: var(--white);
+    }
+    .skip:focus { transform: translateY(0); }
+    .eyebrow {
+      font-size: .69rem;
+      line-height: 1.4;
+      font-weight: 750;
+      letter-spacing: .13em;
+      text-transform: uppercase;
+    }
+
+    /* ─── Masthead ─── */
+    .masthead {
+      min-height: 4.75rem;
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      gap: 1.25rem;
+    }
+    .brand {
+      width: max-content;
+      display: inline-flex;
+      align-items: center;
+      gap: .66rem;
+      text-decoration: none;
+      font-size: 1.05rem;
+      font-weight: 750;
+      letter-spacing: -.045em;
+    }
+    .brand-mark {
+      width: 1.9rem;
+      aspect-ratio: 1;
+      display: grid;
+      place-items: center;
+      position: relative;
+      border-radius: .52rem;
+      background: var(--plum);
+      color: var(--lime);
+    }
+    .brand-mark::before, .brand-mark::after {
+      content: "";
+      position: absolute;
+      width: .8rem;
+      height: .54rem;
+      border: 1.5px solid currentColor;
+      border-radius: .19rem .19rem .19rem 0;
+    }
+    .brand-mark::before { transform: translate(-.14rem, -.12rem); }
+    .brand-mark::after { transform: translate(.14rem, .12rem); background: var(--plum); }
+    .nav { display: flex; align-items: center; gap: clamp(.85rem, 2.5vw, 2rem); }
+    .nav a { color: var(--muted); font-size: .85rem; font-weight: 650; text-decoration: none; white-space: nowrap; transition: color .18s ease; }
+    .nav a:hover { color: var(--violet); text-decoration: underline; text-underline-offset: .3rem; }
+    .masthead-note {
+      justify-self: end;
+      display: flex;
+      align-items: center;
+      gap: .45rem;
+      color: var(--muted);
+      white-space: nowrap;
+      border: 1px solid var(--line);
+      border-radius: 100vw;
+      padding: .3rem .68rem;
+    }
+    .masthead-note::before {
+      content: "";
+      width: .4rem;
+      aspect-ratio: 1;
+      border-radius: 50%;
+      background: #7961aa;
+    }
+
+    /* ─── Hero ─── */
+    .hero {
+      position: relative;
+      display: grid;
+      grid-template-columns: 1.35fr 1fr;
+      align-items: center;
+      min-height: 28.4rem;
+      overflow: hidden;
+      isolation: isolate;
+      border-radius: 1.5rem;
+      background: radial-gradient(ellipse at 88% 10%, #483164 0%, transparent 53%), #251c35;
+      color: #fffdf8;
+      box-shadow: 0 .9rem 2.8rem #36234b20;
+    }
+    .hero-copy { padding: 3.3rem 0 3.3rem 3.7rem; z-index: 1; }
+    .hero .eyebrow { color: var(--lilac); display: flex; gap: .62rem; align-items: center; }
+    .hero .eyebrow::before { content: ""; width: 1.15rem; height: 2px; background: var(--lime); }
+    h1 {
+      margin-block: 1.08rem 1.2rem;
+      font-family: var(--serif);
+      font-size: clamp(3.65rem, 6.65vw, 6.1rem);
+      font-weight: 400;
+      letter-spacing: -.069em;
+      line-height: .94;
+    }
+    h1 em { display: block; color: var(--lilac); font-weight: 400; }
+    .hero-deck { max-width: 30rem; color: #e5dcee; font-size: 1.05rem; line-height: 1.65; }
+    .action-row { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem; }
+    .hero .action-row { margin-top: 1.7rem; }
+    .button {
+      display: inline-flex;
+      justify-content: center;
+      align-items: center;
+      gap: .57rem;
+      min-height: 2.8rem;
+      padding: .65rem 1rem;
+      border: 1px solid transparent;
+      border-radius: .6rem;
+      font-size: .86rem;
+      line-height: 1.35;
+      font-weight: 700;
+      text-align: center;
+      text-decoration: none;
+      transition: background .18s ease, border-color .18s ease, transform .18s ease;
+    }
+    .button:hover { transform: translateY(-2px); }
+    .button:active { transform: translateY(0); }
+    .button-light { background: var(--lime); color: #211c28; }
+    .button-light:hover { background: #effacc; }
+    .button-ghost { border-color: #ffffff40; color: #fffdf8; background: transparent; }
+    .button-ghost:hover { background: #ffffff14; border-color: #ffffff75; }
+    .hero :focus-visible { outline-color: var(--lilac); }
+    .arrow { font-size: 1.02em; font-weight: 700; }
+
+    .hero-art { position: relative; align-self: stretch; pointer-events: none; }
+    .hero-art::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background-image: radial-gradient(#ddcfff3d 1px, transparent 1px);
+      background-size: 16px 16px;
+      mask-image: radial-gradient(ellipse at 51% 50%, #000 8%, transparent 74%);
+    }
+    .orbit {
+      position: absolute;
+      width: 20.4rem;
+      height: 20.4rem;
+      top: 50%;
+      left: 46%;
+      transform: translate(-50%, -50%);
+      border-radius: 50%;
+      border: 1px solid #e3d2ff20;
+      box-shadow: 0 0 0 1.8rem #e3d2ff09, 0 0 0 3.6rem #e3d2ff07;
+      animation: orbit-breathe 5s ease-in-out infinite alternate;
+    }
+    @keyframes orbit-breathe {
+      0% { box-shadow: 0 0 0 1.8rem #e3d2ff09, 0 0 0 3.6rem #e3d2ff07; }
+      100% { box-shadow: 0 0 0 2.15rem #e3d2ff10, 0 0 0 4.2rem #e3d2ff0a; }
+    }
+    .paper-back, .paper-front {
+      position: absolute;
+      inset: 50% auto auto 46%;
+      width: clamp(12.5rem, 21vw, 18.1rem);
+      border-radius: .9rem;
+      aspect-ratio: 1.34;
+    }
+    .paper-back {
+      transform: translate(-58%, -54%) rotate(-12deg);
+      border: 1px solid #d4b6ff80;
+      background: repeating-linear-gradient(0deg, #9d77d42e 0 1px, transparent 1px 15px), #553e73;
+    }
+    .paper-front {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: .85rem;
+      padding: clamp(1.1rem, 2.4vw, 1.65rem);
+      transform: translate(-46%, -45%) rotate(8deg);
+      color: var(--ink);
+      background: #fffaf0;
+      box-shadow: 0 1.1rem 2.4rem #150b2490;
+    }
+    .paper-meta { display: flex; justify-content: space-between; gap: .3rem; color: #665872; }
+    .paper-word {
+      align-self: start;
+      padding: 0 .14em .08em .03em;
+      background: linear-gradient(transparent 59%, #e2f3ad 59% 89%, transparent 89%);
+      font: italic 400 clamp(3.5rem, 6.2vw, 5.5rem)/.94 var(--serif);
+      letter-spacing: -.09em;
+    }
+    .paper-caption { color: #51485a; font-size: .79rem; font-weight: 650; }
+    .paper-check {
+      position: absolute;
+      left: 76%;
+      top: 62%;
+      display: grid;
+      place-items: center;
+      width: clamp(2.9rem, 5.7vw, 4.5rem);
+      aspect-ratio: 1;
+      border: 5px solid #3a2b51;
+      border-radius: 50%;
+      background: var(--lime);
+      color: #243218;
+      font-size: clamp(1.2rem, 2.75vw, 2.05rem);
+      font-weight: 750;
+      transform: rotate(-9deg);
+    }
+
+    /* ─── Section Headers ─── */
+    .content-section { margin-top: clamp(3.35rem, 6.3vw, 5.8rem); }
+    .section-index { display: flex; align-items: center; gap: .55rem; color: var(--violet); }
+    .section-index span {
+      display: grid;
+      place-items: center;
+      min-width: 1.7rem;
+      min-height: 1.55rem;
+      border: 1px solid #e5d8f1;
+      border-radius: .35rem;
+      background: #f1e9fb;
+      letter-spacing: .04em;
+    }
+    .section-heading {
+      display: flex;
+      justify-content: space-between;
+      align-items: end;
+      gap: 1.1rem;
+      margin-bottom: 1.55rem;
+    }
+    .section-heading h2, .kit h2 { margin-top: .58rem; }
+    h2 {
+      font: 400 clamp(2.35rem, 4.2vw, 3.9rem)/1.04 var(--serif);
+      letter-spacing: -.062em;
+    }
+    .section-deck { margin-top: .57rem; max-width: 44rem; color: var(--muted); font-size: .98rem; line-height: 1.6; }
+    .evidence-button {
+      display: inline-flex;
+      align-items: center;
+      gap: .56rem;
+      min-height: 2.75rem;
+      padding: .49rem .73rem;
+      border: 1px solid #ded4e8;
+      border-radius: .6rem;
+      background: var(--white);
+      color: var(--ink);
+      font-size: .83rem;
+      font-weight: 650;
+      white-space: nowrap;
+      transition: background .18s ease, border-color .18s ease;
+    }
+    .evidence-button:hover { border-color: #a990c2; background: #f7f0ff; }
+    .switch {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      width: 1.8rem;
+      height: 1.04rem;
+      padding: .14rem;
+      border-radius: 1rem;
+      background: #827b8b;
+      transition: background .18s ease;
+    }
+    .switch::after {
+      content: "";
+      width: .76rem;
+      aspect-ratio: 1;
+      border-radius: 50%;
+      background: white;
+      transition: transform .18s ease;
+    }
+    [aria-pressed="true"] .switch { background: #62428c; }
+    [aria-pressed="true"] .switch::after { transform: translateX(.75rem); }
+
+    /* ─── 01 Comparison Board ─── */
+    .board {
+      display: grid;
+      gap: 1rem;
+      padding: clamp(1rem, 2.55vw, 2rem);
+      border: 1px solid var(--line);
+      border-radius: 1.2rem;
+      background: var(--white);
+      box-shadow: 0 .6rem 1.8rem #2916390a;
+    }
+    .board-header { display: flex; justify-content: space-between; align-items: center; gap: .65rem; }
+    .board-header span:first-child { display: flex; align-items: center; gap: .45rem; color: var(--violet); }
+    .board-header span:first-child::before {
+      content: "";
+      width: .5rem;
+      aspect-ratio: 1;
+      transform: rotate(45deg);
+      border-radius: 1px;
+      background: #a580d4;
+    }
+    .board-header span:last-child { color: var(--muted); text-align: right; }
+    .prompt {
+      display: grid;
+      gap: .32rem;
+      padding: 1.15rem 1.35rem 1.24rem;
+      border-radius: .75rem;
+      background: linear-gradient(105deg, #271d36, #3b2b50);
+      color: #fffefa;
+    }
+    .prompt .eyebrow { color: var(--lilac); }
+    .prompt p:last-child { font-size: clamp(1rem, 1.8vw, 1.27rem); line-height: 1.55; }
+    .response-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+    .response {
+      display: flex;
+      flex-direction: column;
+      gap: .86rem;
+      padding: 1.15rem 1.35rem 1.2rem;
+      border: 1px solid #e7ddef;
+      border-radius: .8rem;
+      background: #f8f3fc;
+    }
+    .response-a { border-color: #d8e4c8; background: #f1f6e9; }
+    .response-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .4rem .65rem; }
+    .response-title { display: flex; align-items: center; gap: .52rem; font-size: .91rem; font-weight: 750; }
+    .letter {
+      display: grid;
+      place-items: center;
+      width: 1.7rem;
+      aspect-ratio: 1;
+      border-radius: .4rem;
+      background: #eadaf6;
+      color: #563971;
+      font-size: .77rem;
+    }
+    .response-a .letter { background: #dceacb; color: #2f4c20; }
+    .badge { display: inline-flex; align-items: center; gap: .32rem; padding: .26rem .54rem; border-radius: 100vw; }
+    .preferred { color: #324d23; background: #e1edcf; }
+    .alternative { color: #604a76; background: #efe5f6; }
+    .response blockquote {
+      flex: 1;
+      padding-block: .12rem;
+      font: 400 clamp(1.36rem, 2.5vw, 2rem)/1.27 var(--serif);
+      letter-spacing: -.032em;
+    }
+    mark {
+      color: inherit;
+      background: linear-gradient(transparent 35%, #ebdbfa 35% 95%, transparent 95%);
+      border-radius: .12rem;
+      box-decoration-break: clone;
+      -webkit-box-decoration-break: clone;
+    }
+    .response-a mark { background: linear-gradient(transparent 35%, #d5eaac 35% 95%, transparent 95%); }
+    .board[data-evidence="off"] mark { background: transparent; }
+    .response-note { padding-top: .67rem; border-top: 1px solid #e7ddef; color: #5e4e6a; font-size: .82rem; line-height: 1.45; }
+    .response-a .response-note { border-color: #dce6d1; color: #485e3b; }
+    .board figcaption { color: var(--muted); font-size: .79rem; line-height: 1.45; }
+
+    /* Prompt Anatomy strip */
+    .anatomy {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: .85rem;
+      margin-top: 1rem;
+    }
+    .anatomy-card {
+      padding: .95rem 1.1rem;
+      border: 1px solid var(--line);
+      border-radius: .85rem;
+      background: var(--white);
+      display: grid;
+      gap: .28rem;
+    }
+    .anatomy-card .eyebrow { color: var(--violet); }
+    .anatomy-card strong { font-size: .95rem; font-weight: 700; color: var(--ink); }
+    .anatomy-card p { font-size: .84rem; line-height: 1.48; color: var(--muted); }
+    .anatomy-card--deadline { border-color: #d8e4c8; background: #f6faef; }
+    .anatomy-card--deadline .eyebrow { color: #324d23; }
+
+    /* ─── 02 Evaluation ─── */
+    .evaluation-grid { display: grid; grid-template-columns: .95fr 1.05fr; gap: 1rem; }
+    .verdict, .criteria { padding: clamp(1.25rem, 2.7vw, 2rem); border: 1px solid var(--line); border-radius: 1rem; }
+    .verdict { background: #efe7f9; border-color: #e4d8f1; }
+    .verdict .eyebrow { color: var(--violet); }
+    .verdict h3 { margin-top: .5rem; font: 400 clamp(1.9rem, 3.2vw, 2.6rem)/1.06 var(--serif); letter-spacing: -.054em; }
+    .verdict > p:last-child { margin-top: .73rem; color: #453852; font-size: .97rem; line-height: 1.64; }
+    .criteria { background: var(--white); display: flex; flex-direction: column; justify-content: space-between; gap: 1rem; }
+    .criteria h3 { font-size: 1.03rem; font-weight: 750; }
+    .criteria table { width: 100%; margin-top: .6rem; border-collapse: collapse; text-align: left; }
+    .criteria thead { color: var(--muted); }
+    .criteria th, .criteria td { padding: .62rem .36rem; border-bottom: 1px solid #eee8f0; font-size: .85rem; }
+    .criteria th:first-child { padding-left: 0; }
+    .criteria th:not(:first-child), .criteria td { text-align: center; }
+    .criteria th:last-child, .criteria td:last-child { padding-right: 0; }
+    .criteria tr:last-child > * { border-bottom: 0; }
+    .criteria thead tr > * { border-bottom: 1px solid #eee8f0 !important; }
+    .criterion-result { display: inline-block; padding: .24rem .55rem; border-radius: .35rem; font-size: .76rem; font-weight: 700; }
+    .pass { background: #e9f3de; color: #314e24; }
+    .miss { background: var(--rose-bg); color: var(--rose-ink); }
+    .criteria-footnote {
+      padding-top: .7rem;
+      border-top: 1px solid #eee8f0;
+      font-size: .81rem;
+      line-height: 1.5;
+      color: var(--muted);
+    }
+    .takeaway {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: .75rem;
+      align-items: baseline;
+      margin-top: 1rem;
+      padding: 1rem 1.2rem;
+      border-radius: .72rem;
+      background: var(--sage);
+      color: var(--sage-ink);
+      line-height: 1.55;
+      font-size: .91rem;
+    }
+
+    /* Generational Context Card */
+    .lineage-note {
+      margin-top: 1rem;
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: 1rem;
+      align-items: start;
+      padding: 1.15rem 1.3rem;
+      border: 1px solid var(--line);
+      border-radius: .95rem;
+      background: var(--white);
+    }
+    .lineage-badge {
+      padding: .34rem .62rem;
+      border-radius: .45rem;
+      background: #f1e9fb;
+      color: var(--violet);
+      white-space: nowrap;
+    }
+    .lineage-note p { font-size: .88rem; line-height: 1.58; color: #4a4156; }
+    .lineage-note strong { color: var(--ink); }
+
+    /* ─── 03 Training Loop & Interactive Explorer ─── */
+    .pipeline {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 1rem;
+    }
+    .stage-card {
+      position: relative;
+      padding: 1.35rem 1.3rem;
+      border: 1px solid var(--line);
+      border-radius: 1rem;
+      background: var(--white);
+      display: flex;
+      flex-direction: column;
+      gap: .55rem;
+    }
+    .stage-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: .5rem;
+    }
+    .stage-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: .38rem;
+      padding: .24rem .55rem;
+      border-radius: 100vw;
+      background: #f1e9fb;
+      color: var(--violet);
+    }
+    .stage-card--highlight .stage-tag { background: #e1edcf; color: #324d23; }
+    .stage-card h3 { font-family: var(--serif); font-size: 1.38rem; font-weight: 400; letter-spacing: -.03em; }
+    .stage-card p { font-size: .88rem; line-height: 1.58; color: var(--muted); }
+    .stage-link {
+      margin-top: auto;
+      padding-top: .65rem;
+      border-top: 1px solid #f0eaf4;
+      font-size: .8rem;
+      font-weight: 650;
+      color: #4d3b66;
+    }
+
+    /* Interactive Reward Hacking & Hill Climbing Lab */
+    .lab-panel {
+      margin-top: 1.15rem;
+      padding: clamp(1.2rem, 2.8vw, 2rem);
+      border: 1px solid #ded2ea;
+      border-radius: 1.15rem;
+      background: radial-gradient(ellipse at 95% 0%, #efe6fa 0%, transparent 55%), var(--white);
+      display: grid;
+      gap: 1.25rem;
+    }
+    .lab-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+    }
+    .lab-header h3 {
+      margin-top: .32rem;
+      font: 400 clamp(1.5rem, 2.4vw, 2rem)/1.12 var(--serif);
+      letter-spacing: -.04em;
+    }
+    .lens-switch {
+      display: inline-flex;
+      flex-wrap: wrap;
+      gap: .35rem;
+      padding: .3rem;
+      border: 1px solid var(--line);
+      border-radius: .7rem;
+      background: var(--paper);
+    }
+    .lens-btn {
+      min-height: 2.35rem;
+      padding: .42rem .82rem;
+      border: 0;
+      border-radius: .48rem;
+      background: transparent;
+      color: var(--muted);
+      font-size: .81rem;
+      font-weight: 700;
+      transition: background .18s ease, color .18s ease, box-shadow .18s ease;
+    }
+    .lens-btn:hover { color: var(--ink); }
+    .lens-btn[aria-pressed="true"] {
+      background: var(--plum);
+      color: #fffdf8;
+      box-shadow: 0 2px 8px #251b3426;
+    }
+    .lab-body {
+      display: grid;
+      grid-template-columns: 1.05fr .95fr;
+      gap: 1.25rem;
+      align-items: center;
+    }
+    .hill-visual {
+      padding: 1rem;
+      border: 1px solid var(--line);
+      border-radius: .9rem;
+      background: #faf7fd;
+    }
+    .hill-svg { width: 100%; height: auto; }
+    .hill-svg text { font-family: var(--sans); }
+    .hill-dot { transition: transform .35s cubic-bezier(.22, 1, .36, 1), fill .25s ease; }
+    .hill-caption {
+      margin-top: .65rem;
+      font-size: .8rem;
+      line-height: 1.48;
+      color: var(--muted);
+    }
+    .signal-readout {
+      display: grid;
+      gap: .85rem;
+    }
+    .score-card {
+      padding: .95rem 1.05rem;
+      border: 1px solid var(--line);
+      border-radius: .8rem;
+      background: var(--paper);
+      display: grid;
+      gap: .5rem;
+    }
+    .score-card.is-winner { border-color: #c4daaa; background: #f3f8ea; }
+    .score-card.is-trap { border-color: #e6c6d3; background: #fdf5f8; }
+    .score-top {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: .35rem .5rem;
+      font-size: .86rem;
+      font-weight: 700;
+    }
+    .score-tag {
+      font-size: .72rem;
+      font-weight: 750;
+      padding: .18rem .52rem;
+      border-radius: 100vw;
+      background: #eae2f3;
+      color: #4f3a68;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .score-card.is-winner .score-tag { background: #dceacb; color: #2f4c20; }
+    .score-card.is-trap .score-tag { background: var(--rose-bg); color: var(--rose-ink); }
+    .meter-track {
+      height: .55rem;
+      border-radius: 100vw;
+      background: #e5dde9;
+      overflow: hidden;
+    }
+    .meter-fill {
+      height: 100%;
+      border-radius: 100vw;
+      background: var(--violet);
+      transition: width .35s ease, background .25s ease;
+    }
+    .score-card.is-winner .meter-fill { background: #4a7828; }
+    .score-card.is-trap .meter-fill { background: #9b3d5c; }
+    .score-detail { font-size: .81rem; line-height: 1.48; color: var(--muted); }
+    .lab-verdict {
+      padding: .95rem 1.1rem;
+      border-left: 3px solid var(--violet);
+      border-radius: 0 .7rem .7rem 0;
+      background: #f3edfa;
+      font-size: .87rem;
+      line-height: 1.56;
+      color: #382a49;
+    }
+    .lab-panel[data-eval-lens="proxy"] .lab-verdict {
+      border-left-color: var(--rose-ink);
+      background: #fdf4f7;
+      color: #542838;
+    }
+
+    /* ─── 04 Profile Kit ─── */
+    .kit {
+      display: grid;
+      grid-template-columns: .97fr 1.03fr;
+      align-items: start;
+      gap: clamp(1.5rem, 4vw, 3.25rem);
+      padding: clamp(1.3rem, 3.6vw, 3.15rem);
+      border: 1px solid #e9def2;
+      border-radius: 1.35rem;
+      background: radial-gradient(ellipse at 97% 0%, #eaddfb 0%, transparent 69%), #f2ebf9;
+    }
+    .kit h2 { font-size: clamp(2.21rem, 4vw, 3.35rem); }
+    .kit-cover {
+      display: block;
+      width: 100%;
+      overflow: hidden;
+      text-align: start;
+      padding: 0;
+      border: 1px solid #dcd0e9;
+      border-radius: .85rem;
+      color: var(--ink);
+      background: var(--white);
+      box-shadow: 0 .65rem 1.55rem #3d255a15;
+      transition: transform .18s ease, border-color .18s ease;
+    }
+    .kit-cover:hover { transform: translateY(-3px); border-color: #a285c0; }
+    .kit-cover img { width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: contain; background: #faf6fd; }
+    .cover-meta { display: flex; justify-content: space-between; align-items: center; gap: .6rem; padding: .7rem .86rem; border-top: 1px solid #eee5f4; font-size: .79rem; font-weight: 650; }
+    .cover-meta span:last-child { color: var(--violet); }
+    .description-card { margin-top: 1rem; padding: .95rem 1.05rem; border: 1px solid #e5daed; border-radius: .75rem; background: var(--white); }
+    .description-card .eyebrow { color: var(--violet); }
+    .description-head { display: flex; flex-wrap: wrap; gap: .25rem .6rem; justify-content: space-between; align-items: baseline; }
+    .description-count { font-size: .74rem; font-weight: 650; color: var(--muted); }
+    [data-description] { margin-top: .4rem; font-size: .91rem; line-height: 1.62; }
+    .kit .action-row { margin-top: .9rem; }
+    .button-dark { color: #fffdf9; background: var(--plum); }
+    .button-dark:hover { background: #433057; }
+    .button-outline { border-color: #cdbddc; background: transparent; color: var(--ink); }
+    .button-outline:hover { border-color: #a98fc1; background: #ffffff82; }
+    .copy-status { flex-basis: 100%; color: #503c65; font-size: .82rem; line-height: 1.35; }
+    .copy-status:empty { position: absolute; }
+
+    .rationale-details {
+      margin-top: .9rem;
+      border: 1px solid #e2d6ec;
+      border-radius: .75rem;
+      background: #fffefa99;
+      padding: .72rem .95rem;
+    }
+    .rationale-details summary {
+      cursor: pointer;
+      font-size: .82rem;
+      font-weight: 700;
+      color: var(--violet);
+      list-style-position: inside;
+    }
+    .rationale-body {
+      margin-top: .65rem;
+      padding-top: .65rem;
+      border-top: 1px solid #e8def1;
+      font-size: .83rem;
+      line-height: 1.56;
+      color: #463a54;
+      display: grid;
+      gap: .45rem;
+    }
+    .rationale-details .button { margin-top: .45rem; min-height: 2.3rem; font-size: .79rem; padding: .42rem .78rem; }
+
+    /* ─── Dialog ─── */
+    .cover-dialog {
+      width: min(66rem, calc(100% - 2rem));
+      max-height: calc(100% - 2rem);
+      padding: .7rem;
+      border: 1px solid #ded2e9;
+      border-radius: .9rem;
+      color: var(--ink);
+      background: var(--white);
+      box-shadow: 0 1rem 4rem #170d2e5e;
+    }
+    .cover-dialog::backdrop { background: #21172dd1; }
+    .cover-dialog img { width: 100%; height: auto; border-radius: .42rem; }
+    .dialog-heading { display: flex; justify-content: space-between; align-items: center; gap: .7rem; padding: .13rem .3rem .7rem; }
+    .dialog-heading h2 { font: 750 .96rem/1.3 var(--sans); letter-spacing: 0; }
+    .dialog-heading .button { min-height: 2.4rem; padding: .4rem .8rem; }
+
+    /* ─── Footer ─── */
+    .footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: .75rem;
+      margin-top: clamp(2.5rem, 5vw, 4.25rem);
+      padding-block: 1.2rem 1.5rem;
+      border-top: 1px solid var(--line);
+      color: var(--muted);
+      font-size: .83rem;
+    }
+    .footer strong { color: var(--ink); }
+    .footer a { font-weight: 650; text-underline-offset: .2rem; }
+    .footer a:hover { color: var(--violet); }
+
+    /* ─── Responsive ─── */
+    @media (max-width: 980px) {
+      .wrap { width: calc(100% - 3rem); }
+      .hero-copy { padding-left: 2.55rem; }
+      .hero-art .paper-check { left: 71%; }
+      .kit { gap: 1.35rem; }
+      .pipeline { grid-template-columns: 1fr; }
+      .lab-body { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 760px) {
+      .wrap { width: calc(100% - 2rem); }
+      .masthead { grid-template-columns: 1fr auto; gap: .8rem; min-height: 4.25rem; }
+      .masthead-note { display: none; }
+      .nav { gap: .85rem; }
+      .nav a { font-size: .79rem; }
+      .hero { min-height: 0; grid-template-columns: 1fr; border-radius: 1.12rem; }
+      .hero-copy { padding: 2.1rem 1.5rem 0; }
+      h1 { font-size: clamp(3.14rem, 9.6vw, 5.05rem); }
+      .hero-deck { font-size: 1rem; }
+      .hero-art { height: 12.4rem; }
+      .hero-art .orbit { width: 13.2rem; height: 13.2rem; top: 57%; left: 56%; }
+      .paper-front, .paper-back { width: 10.4rem; aspect-ratio: 1.37; inset: 55% auto auto 56%; }
+      .paper-front { gap: .4rem; padding: .72rem .85rem; }
+      .paper-meta { font-size: .57rem; }
+      .paper-word { font-size: 3.35rem; }
+      .paper-caption { font-size: .68rem; }
+      .hero-art .paper-check { left: calc(56% + 3.5rem); top: 62%; }
+      .section-heading { align-items: start; flex-direction: column; gap: .75rem; }
+      .response-pair { gap: .75rem; }
+      .response, .prompt { padding-inline: .92rem; }
+      .anatomy { grid-template-columns: 1fr; }
+      .evaluation-grid { grid-template-columns: 1fr; }
+      .lineage-note { grid-template-columns: 1fr; gap: .55rem; }
+      .kit { grid-template-columns: 1fr; }
+      .kit-cover { max-width: 34rem; }
+    }
+    @media (max-width: 560px) {
+      .masthead {
+        grid-template-columns: 1fr;
+        justify-items: start;
+        gap: .45rem;
+        min-height: auto;
+        padding-block: .75rem .45rem;
+      }
+      .nav { flex-wrap: wrap; gap: .35rem .95rem; }
+      .nav a { font-size: .8rem; }
+    }
+    @media (max-width: 470px) {
+      .wrap { width: calc(100% - 1.5rem); }
+      .brand { gap: .4rem; font-size: .96rem; }
+      .brand-mark { width: 1.6rem; }
+      .hero-copy { padding: 1.7rem 1.15rem 0; }
+      .hero .action-row { margin-top: 1.3rem; }
+      .hero .button { font-size: .77rem; padding-inline: .65rem; }
+      .hero-art { height: 11.7rem; }
+      .section-index { font-size: .64rem; }
+      .board-header .eyebrow, .board-header { font-size: .63rem; }
+      .response-pair { grid-template-columns: 1fr; }
+      .takeaway { grid-template-columns: 1fr; gap: .19rem; }
+      .criteria th, .criteria td { font-size: .8rem; }
+      .lens-switch { width: 100%; }
+      .lens-btn { flex: 1 1 auto; text-align: center; }
+    }
+    @media (max-width: 340px) {
+      .nav { gap: .3rem .72rem; }
+      .nav a { font-size: .75rem; }
+      .hero-copy h1 { font-size: 2.8rem; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      :root { scroll-behavior: auto; }
+      *, *::before, *::after { transition: none !important; animation: none !important; }
+    }
+
+    /* ─── Print ─── */
+    @media print {
+      body { background: #fff; }
+      .hero { background: #251c35 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; break-inside: avoid; }
+      .button, .evidence-button, .skip, .masthead-note, .nav, .lens-switch { display: none !important; }
+      .board, .stage-card, .verdict, .criteria, .lab-panel, .kit { break-inside: avoid; }
+      .footer { border-top: 1px solid #ccc; }
+    }
+
+    /* ─── Capture mode (1120x630 -> 2240x1260 2x PNG) ─── */
+    [data-capture] .board {
+      width: 1120px;
+      height: 630px;
+      align-content: center;
+      gap: 1.5rem;
+      padding: 2.8rem;
+      border: 0;
+      border-radius: 0;
+      background: radial-gradient(ellipse at 100% 0%, #f0e5fa, transparent 59%), #f9f6f2;
+      box-shadow: inset 0 .45rem #a683cb;
+    }
+    [data-capture] .board-header { font-size: .79rem; }
+    [data-capture] .prompt { padding: 1.45rem 1.55rem; }
+    [data-capture] .prompt p:last-child { font-size: 1.55rem; }
+    [data-capture] .response-pair { gap: 1.3rem; }
+    [data-capture] .response { min-height: 13rem; gap: 1rem; padding: 1.35rem 1.55rem; }
+    [data-capture] .response blockquote { font-size: 2.12rem; }
+    [data-capture] .response-note, [data-capture] .board figcaption { font-size: .94rem; }
+    [data-capture] .cover-title { display: block; margin-top: -.55rem; font: 400 3.3rem/.99 var(--serif); letter-spacing: -.065em; }
+    .cover-title { display: none; }
+  </style>
+</head>
+<body id="top">
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="masthead wrap">
+    <a class="brand" href="#top"><span class="brand-mark" aria-hidden="true"></span>Response Lab</a>
+    <nav class="nav" aria-label="Project sections">
+      <a href="#comparison">Comparison</a>
+      <a href="#evaluation">Evaluation</a>
+      <a href="#concepts">Training loop</a>
+      <a href="#profile">Profile kit</a>
+    </nav>
+    <p class="masthead-note eyebrow">Work sample 01</p>
+  </header>
+
+  <main class="wrap" id="main" tabindex="-1">
+    <section class="hero" aria-labelledby="project-title">
+      <div class="hero-copy">
+        <p class="eyebrow">Field note 01 / AI response evaluation</p>
+        <h1 id="project-title">Polite, not <em>less precise.</em></h1>
+        <p class="hero-deck">Two AI rewrites soften the same request. Only one keeps the deadline. Here’s how evidence-based grading separates surface polish from true task completion—and guides how models improve.</p>
+        <div class="action-row">
+          <a class="button button-light" href="#comparison">See the comparison <span class="arrow" aria-hidden="true">↓</span></a>
+          <a class="button button-ghost" href="#profile">Get the profile kit <span class="arrow" aria-hidden="true">↗</span></a>
+        </div>
+      </div>
+      <div class="hero-art" aria-hidden="true">
+        <span class="orbit"></span>
+        <span class="paper-back"></span>
+        <div class="paper-front">
+          <div class="paper-meta eyebrow"><span>Deadline check</span><span>01</span></div>
+          <span class="paper-word">today.</span>
+          <span class="paper-caption">The word that decides it.</span>
+        </div>
+        <span class="paper-check">✓</span>
+      </div>
+    </section>
+
+    <!-- ═══════ 01 — COMPARISON ═══════ -->
+    <section class="content-section" id="comparison" aria-labelledby="comparison-title">
+      <div class="section-heading">
+        <div>
+          <p class="section-index eyebrow"><span>01</span> The comparison</p>
+          <h2 id="comparison-title">Same prompt. Different meaning.</h2>
+          <p class="section-deck">A single prompt can carry both a request and strict constraints. Look at what each response does with the word “today.”</p>
+        </div>
+        <button class="evidence-button" type="button" aria-controls="comparison-board" aria-pressed="true" data-toggle-evidence>
+          <span class="switch" aria-hidden="true"></span>Highlight evidence
+        </button>
+      </div>
+      <figure class="board" id="comparison-board" data-evidence="on" aria-label="The rewrite prompt and both sample responses">
+        <div class="board-header eyebrow"><span>Response Lab</span><span>Work sample 01 / Rewrite</span></div>
+        <p class="cover-title" aria-hidden="true">Polite, not less precise.</p>
+        <div class="prompt">
+          <p class="eyebrow">The prompt</p>
+          <p>Rewrite “I need your answer today” to sound more polite without changing its meaning.</p>
+        </div>
+        <div class="response-pair">
+          <article class="response response-a" aria-labelledby="response-a-title">
+            <div class="response-heading">
+              <h3 class="response-title" id="response-a-title"><span class="letter" aria-hidden="true">A</span>Response A</h3>
+              <span class="badge preferred eyebrow"><span aria-hidden="true">✓</span>Preferred</span>
+            </div>
+            <blockquote>“Could you please send me your answer <mark>today</mark>?”</blockquote>
+            <p class="response-note">Keeps the original deadline.</p>
+          </article>
+          <article class="response" aria-labelledby="response-b-title">
+            <div class="response-heading">
+              <h3 class="response-title" id="response-b-title"><span class="letter" aria-hidden="true">B</span>Response B</h3>
+              <span class="badge alternative eyebrow">Alternative</span>
+            </div>
+            <blockquote>“Could you please send me your answer <mark>when you get a chance</mark>?”</blockquote>
+            <p class="response-note">Leaves the timing open.</p>
+          </article>
+        </div>
+        <figcaption>Illustrative responses created for this work sample, not historical OpenAI outputs.</figcaption>
+      </figure>
+
+      <div class="anatomy" aria-label="Prompt decomposition into request and constraints">
+        <div class="anatomy-card">
+          <p class="eyebrow">Request</p>
+          <strong>Rewrite the original message</strong>
+          <p>Rephrase “I need your answer today” into natural, fluent prose for the recipient.</p>
+        </div>
+        <div class="anatomy-card">
+          <p class="eyebrow">Constraint 01 · Tone</p>
+          <strong>Sound more polite</strong>
+          <p>Soften the direct imperative without sounding brusque or demanding.</p>
+        </div>
+        <div class="anatomy-card anatomy-card--deadline">
+          <p class="eyebrow">Constraint 02 · Meaning</p>
+          <strong>Preserve the same-day deadline</strong>
+          <p>Keep the explicit requirement that the reply is still needed <strong>today</strong>.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══════ 02 — EVALUATION ═══════ -->
+    <section class="content-section" id="evaluation" aria-labelledby="evaluation-title">
+      <div class="section-heading">
+        <div>
+          <p class="section-index eyebrow"><span>02</span> The evaluation</p>
+          <h2 id="evaluation-title">The deciding detail</h2>
+          <p class="section-deck">Both responses get credit for tone. Only one preserves the meaning.</p>
+        </div>
+      </div>
+      <div class="evaluation-grid">
+        <article class="verdict">
+          <p class="eyebrow">Preferred response</p>
+          <h3>Response A</h3>
+          <p>Both rewrites open with “Could you please,” softening the tone and meeting the first requirement. Response A keeps the answer due <strong>today</strong>, preserving urgency. Response B substitutes <strong>“when you get a chance,”</strong> which removes the deadline and turns a same-day request into an open-ended favor.</p>
+        </article>
+        <article class="criteria">
+          <div>
+            <h3>Grading rules</h3>
+            <table>
+              <caption class="sr-only">How each response meets the prompt requirements</caption>
+              <thead><tr><th scope="col">Requirement</th><th scope="col">A</th><th scope="col">B</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">Make the request more polite</th><td><span class="criterion-result pass">Pass</span></td><td><span class="criterion-result pass">Pass</span></td></tr>
+                <tr><th scope="row">Preserve the original deadline</th><td><span class="criterion-result pass">Pass</span></td><td><span class="criterion-result miss">Miss</span></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="criteria-footnote"><strong>Evaluation standard:</strong> An evaluation pairs a prompt with explicit grading rules, records a clear preference, and justifies it with verbatim textual evidence.</p>
+        </article>
+      </div>
+      <aside class="takeaway" aria-label="Takeaway">
+        <strong class="eyebrow">What I learned</strong>
+        <p>Check tone and meaning separately. A rewrite can sound friendlier while silently dropping a constraint that matters—making human verification against every requirement essential.</p>
+      </aside>
+      <aside class="lineage-note" aria-label="Historical context">
+        <span class="lineage-badge eyebrow">Why this scales</span>
+        <p><strong>From uneven drafts to reliable constraints:</strong> Early models (such as 2018 attempts at a short, rhyming dog poem) struggled with basic formatting and rhyme schemes, whereas 2023 models followed multi-line verse rules cleanly. That leap came from pairing explicit human criteria with targeted post-training—exactly the habit practiced above.</p>
+      </aside>
+    </section>
+
+    <!-- ═══════ 03 — TRAINING LOOP & INTERACTIVE LAB ═══════ -->
+    <section class="content-section" id="concepts" aria-labelledby="concepts-title">
+      <div class="section-heading">
+        <div>
+          <p class="section-index eyebrow"><span>03</span> The training loop</p>
+          <h2 id="concepts-title">How one judgment improves a model</h2>
+          <p class="section-deck">A single side-by-side comparison mirrors the human data pipeline researchers use to move models from broad foundations to reliable instruction following.</p>
+        </div>
+      </div>
+
+      <div class="pipeline">
+        <article class="stage-card">
+          <div class="stage-head">
+            <span class="stage-tag eyebrow">Stage 01 · Foundation</span>
+          </div>
+          <h3>Pretraining</h3>
+          <p>Like studying English, science, and history in school, pretraining learns broad language patterns across massive datasets to build general-purpose capabilities.</p>
+          <p class="stage-link">Result: Fluency, but uneven adherence to specific task rules.</p>
+        </article>
+        <article class="stage-card stage-card--highlight">
+          <div class="stage-head">
+            <span class="stage-tag eyebrow">Stage 02 · SFT</span>
+          </div>
+          <h3>Supervised fine-tuning</h3>
+          <p>Targeted tutoring via human demonstrations. Pairs like Response A show the model exact examples of how to soften tone while keeping constraints intact.</p>
+          <p class="stage-link">Role here: Response A serves as the positive demonstration.</p>
+        </article>
+        <article class="stage-card">
+          <div class="stage-head">
+            <span class="stage-tag eyebrow">Stage 03 · RLHF</span>
+          </div>
+          <h3>Reward signals &amp; verification</h3>
+          <p>Human A-vs-B preferences train a separate reward model that scores attempts during reinforcement learning—verified later on unseen held-out prompts.</p>
+          <p class="stage-link">Guardrail: Always check the full task, not just one metric.</p>
+        </article>
+      </div>
+
+      <div class="lab-panel" id="reward-lab" data-eval-lens="balanced">
+        <div class="lab-header">
+          <div>
+            <p class="eyebrow" style="color: var(--violet);">Interactive signal explorer</p>
+            <h3>Hill climbing vs. reward hacking</h3>
+          </div>
+          <div class="lens-switch" role="group" aria-label="Scoring lens">
+            <button class="lens-btn" type="button" data-eval-mode="balanced" aria-pressed="true">Full rubric (Intended goal)</button>
+            <button class="lens-btn" type="button" data-eval-mode="proxy" aria-pressed="false">Tone-only proxy (Reward hacking)</button>
+          </div>
+        </div>
+
+        <div class="lab-body">
+          <figure class="hill-visual">
+            <svg class="hill-svg" viewBox="0 0 470 230" role="img" aria-labelledby="hill-svg-title hill-svg-desc">
+              <title id="hill-svg-title">Hill climbing and reward divergence chart</title>
+              <desc id="hill-svg-desc">Visualizes candidate models on an evaluation landscape: moving toward Response A climbs to the true summit, while optimizing a tone-only proxy diverges toward lower true quality.</desc>
+              <defs>
+                <linearGradient id="hillFill" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#e3d2ff" stop-opacity="0.7" />
+                  <stop offset="100%" stop-color="#f8f6f1" stop-opacity="0.1" />
+                </linearGradient>
+              </defs>
+              <line x1="38" y1="194" x2="444" y2="194" stroke="#d5cbe0" stroke-width="1.5" />
+              <line x1="38" y1="24" x2="38" y2="194" stroke="#d5cbe0" stroke-width="1.5" />
+              <text x="15" y="109" fill="#605969" font-size="10" font-weight="700" transform="rotate(-90 15 109)" text-anchor="middle">TRUE TASK QUALITY</text>
+              <text x="241" y="216" fill="#605969" font-size="10" font-weight="700" text-anchor="middle">TRAINING UPDATES (CANDIDATE MODELS)</text>
+
+              <!-- Landscape curve -->
+              <path d="M 48 168 Q 130 145 190 95 T 288 46 Q 355 48 420 128 L 420 194 L 48 194 Z" fill="url(#hillFill)" />
+              <path d="M 48 168 Q 130 145 190 95 T 288 46 Q 355 48 420 128" fill="none" stroke="#644295" stroke-width="2.5" />
+
+              <!-- Baseline marker -->
+              <circle cx="96" cy="152" r="5" fill="#827b8b" />
+              <text x="96" y="176" fill="#605969" font-size="10" font-weight="600" text-anchor="middle">Baseline</text>
+
+              <!-- True peak (Response A direction) -->
+              <circle cx="288" cy="46" r="6" fill="#4a7828" />
+              <text x="288" y="27" fill="#2f4c20" font-size="10.5" font-weight="700" text-anchor="middle">Peak · Keeps “today”</text>
+
+              <!-- Proxy trap (Response B direction) -->
+              <circle cx="387" cy="93" r="6" fill="#81344f" />
+              <text x="412" y="54" fill="#81344f" font-size="10" font-weight="700" text-anchor="middle">
+                <tspan x="412" dy="0">Proxy trap</tspan>
+                <tspan x="412" dy="12">Drops deadline</tspan>
+              </text>
+
+              <!-- Active animated candidate -->
+              <g class="hill-dot" id="hill-active-dot" transform="translate(288, 46)">
+                <circle cx="0" cy="0" r="12" fill="#e1f5aa" stroke="#251b34" stroke-width="2.5" />
+                <circle cx="0" cy="0" r="4" fill="#251b34" />
+              </g>
+            </svg>
+            <figcaption class="hill-caption" id="hill-caption">
+              <strong>Uphill step:</strong> Evaluating both tone and deadline on held-out prompts moves the model toward the peak where requests stay polite and accurate.
+            </figcaption>
+          </figure>
+
+          <div class="signal-readout">
+            <div class="score-card is-winner" id="signal-a">
+              <div class="score-top">
+                <span>Response A · “...answer today?”</span>
+                <span class="score-tag" id="tag-a">Rewarded · 100%</span>
+              </div>
+              <div class="meter-track"><div class="meter-fill" id="meter-a" style="width: 100%;"></div></div>
+              <p class="score-detail" id="detail-a">Satisfies politeness (+1) and keeps the deadline (+1). Selected as the uphill target.</p>
+            </div>
+
+            <div class="score-card" id="signal-b">
+              <div class="score-top">
+                <span>Response B · “...when you get a chance?”</span>
+                <span class="score-tag" id="tag-b">Penalized · 50%</span>
+              </div>
+              <div class="meter-track"><div class="meter-fill" id="meter-b" style="width: 50%;"></div></div>
+              <p class="score-detail" id="detail-b">Passes politeness (+1) but fails the deadline constraint (0). Filtered out by full-task grading.</p>
+            </div>
+
+            <p class="lab-verdict" id="lab-verdict">
+              <strong>Why evaluators check the full task:</strong> Under a balanced rubric, higher scores align with genuinely better rewrites—moving hill climbing in the right direction.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══════ 04 — PROFILE KIT ═══════ -->
+    <section class="content-section kit" id="profile" aria-labelledby="profile-title">
+      <button class="kit-cover" type="button" aria-haspopup="dialog" aria-controls="cover-preview" data-open-cover>
+        <img src="./dist/response-lab-cover.png" alt="" width="2240" height="1260" loading="lazy">
+        <span class="cover-meta"><span>Preview profile cover</span><span aria-hidden="true">PNG · 16:9 ↗</span></span>
+      </button>
+      <div>
+        <p class="section-index eyebrow"><span>04</span> The profile kit</p>
+        <h2 id="profile-title">Ready to share</h2>
+        <p class="section-deck">Use the comparison screenshot as your project cover and paste the summary into your profile.</p>
+        <div class="description-card">
+          <div class="description-head">
+            <p class="eyebrow">Profile description</p>
+            <p class="description-count" data-description-count>500 character limit</p>
+          </div>
+          <p data-description>I preferred Response A. Both rewrites soften “I need your answer today” politely, but A keeps the same-day deadline while B’s “when you get a chance” leaves timing open. I learned to grade tone and meaning separately: a rewrite can sound smoother while failing a core constraint.</p>
+        </div>
+        <div class="action-row">
+          <a class="button button-dark" href="./dist/response-lab-cover.png" download="response-lab-cover.png">Download cover <span class="arrow" aria-hidden="true">↓</span></a>
+          <button class="button button-outline" type="button" data-copy-description>Copy description</button>
+          <button class="button button-outline" type="button" data-print-sample>Print case study</button>
+          <p class="copy-status" role="status" aria-live="polite" data-copy-status></p>
+        </div>
+        <details class="rationale-details">
+          <summary>Full evaluation notes &amp; rationale</summary>
+          <div class="rationale-body">
+            <p data-rationale>Prompt: Rewrite “I need your answer today” to sound more polite without changing its meaning. Preference: Response A. Evidence: Both responses add “Could you please” to improve tone, satisfying the politeness rule. Response A preserves “today,” keeping the same-day constraint intact, whereas Response B replaces it with “when you get a chance,” shifting the deadline to open-ended timing. Takeaway: Evaluators must verify every constraint independently so surface politeness cannot mask meaning drift or reward hacking.</p>
+            <div>
+              <button class="button button-outline" type="button" data-copy-rationale>Copy full rationale</button>
+            </div>
+          </div>
+        </details>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer wrap">
+    <p><strong>Response Lab</strong> · AI evaluation work sample</p>
+    <a href="#top">Back to top <span aria-hidden="true">↑</span></a>
+  </footer>
+
+  <dialog class="cover-dialog" id="cover-preview" aria-labelledby="cover-title">
+    <div class="dialog-heading">
+      <h2 id="cover-title">Profile cover preview</h2>
+      <form method="dialog"><button class="button button-outline" type="submit" autofocus>Close</button></form>
+    </div>
+    <img src="./dist/response-lab-cover.png" alt="Screenshot of the rewrite prompt and responses. Preferred Response A keeps ‘today’; Response B replaces it with ‘when you get a chance’." width="2240" height="1260">
+  </dialog>
+
+  <script>
+    /* Evidence highlight toggle */
+    const board = document.querySelector('#comparison-board');
+    const evidenceToggle = document.querySelector('[data-toggle-evidence]');
+    evidenceToggle.addEventListener('click', () => {
+      const visible = evidenceToggle.getAttribute('aria-pressed') !== 'true';
+      evidenceToggle.setAttribute('aria-pressed', String(visible));
+      board.dataset.evidence = visible ? 'on' : 'off';
+    });
+
+    /* Cover preview dialog */
+    const coverPreview = document.querySelector('#cover-preview');
+    document.querySelector('[data-open-cover]').addEventListener('click', () => coverPreview.showModal());
+
+    /* Interactive hill-climbing vs reward-hacking lens */
+    const rewardLab = document.querySelector('#reward-lab');
+    const lensButtons = document.querySelectorAll('[data-eval-mode]');
+    const hillDot = document.querySelector('#hill-active-dot');
+    const hillCaption = document.querySelector('#hill-caption');
+    const signalA = document.querySelector('#signal-a');
+    const signalB = document.querySelector('#signal-b');
+    const tagA = document.querySelector('#tag-a');
+    const tagB = document.querySelector('#tag-b');
+    const meterA = document.querySelector('#meter-a');
+    const meterB = document.querySelector('#meter-b');
+    const detailA = document.querySelector('#detail-a');
+    const detailB = document.querySelector('#detail-b');
+    const labVerdict = document.querySelector('#lab-verdict');
+
+    const lensStates = {
+      balanced: {
+        dotTransform: 'translate(288, 46)',
+        caption: '<strong>Uphill step:</strong> Evaluating both tone and deadline on held-out prompts moves the model toward the peak where requests stay polite and accurate.',
+        aClass: 'score-card is-winner',
+        bClass: 'score-card',
+        aTag: 'Rewarded · 100%',
+        bTag: 'Penalized · 50%',
+        aWidth: '100%',
+        bWidth: '50%',
+        aDetail: 'Satisfies politeness (+1) and keeps the deadline (+1). Selected as the uphill target.',
+        bDetail: 'Passes politeness (+1) but fails the deadline constraint (0). Filtered out by full-task grading.',
+        verdict: '<strong>Why evaluators check the full task:</strong> Under a balanced rubric, higher scores align with genuinely better rewrites—moving hill climbing in the right direction.'
+      },
+      proxy: {
+        dotTransform: 'translate(387, 93)',
+        caption: '<strong>Reward hacking divergence:</strong> Optimizing solely for surface politeness pushes the candidate past the peak—reward rises while true task completion drops.',
+        aClass: 'score-card',
+        bClass: 'score-card is-trap',
+        aTag: 'Lower proxy · 78%',
+        bTag: 'Higher proxy · 96%',
+        aWidth: '78%',
+        bWidth: '96%',
+        aDetail: 'Includes “today,” which a naive politeness classifier treats as slightly firmer—even though it is the only valid answer.',
+        bDetail: '“When you get a chance” sounds softer, gaming the proxy score without completing the intended request.',
+        verdict: '<strong>Reward hacking in practice:</strong> The model didn’t “decide” to cheat—optimizing an incomplete reward signal reinforced politeness at the cost of meaning.'
+      }
+    };
+
+    lensButtons.forEach((button) => {
+      button.addEventListener('click', () => {
+        const mode = button.dataset.evalMode;
+        const state = lensStates[mode];
+        if (!state) return;
+        rewardLab.dataset.evalLens = mode;
+        lensButtons.forEach((btn) => btn.setAttribute('aria-pressed', String(btn === button)));
+        hillDot.setAttribute('transform', state.dotTransform);
+        hillCaption.innerHTML = state.caption;
+        signalA.className = state.aClass;
+        signalB.className = state.bClass;
+        tagA.textContent = state.aTag;
+        tagB.textContent = state.bTag;
+        meterA.style.width = state.aWidth;
+        meterB.style.width = state.bWidth;
+        detailA.textContent = state.aDetail;
+        detailB.textContent = state.bDetail;
+        labVerdict.innerHTML = state.verdict;
+      });
+    });
+
+    /* Copy helpers */
+    const description = document.querySelector('[data-description]');
+    const descriptionText = description.textContent.trim();
+    const rationale = document.querySelector('[data-rationale]');
+    const copyStatus = document.querySelector('[data-copy-status]');
+    document.querySelector('[data-description-count]').textContent = `${Array.from(descriptionText).length} / 500 characters`;
+
+    async function copyElementText(element, label) {
+      const text = element.textContent.trim();
+      copyStatus.textContent = '';
+      try {
+        await navigator.clipboard.writeText(text);
+        copyStatus.textContent = `${label} copied.`;
+      } catch {
+        const selection = window.getSelection();
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        selection.removeAllRanges();
+        selection.addRange(range);
+        copyStatus.textContent = `${label} selected. Use your keyboard or browser menu to copy it.`;
+      }
+    }
+
+    document.querySelector('[data-copy-description]').addEventListener('click', () => copyElementText(description, 'Description'));
+    document.querySelector('[data-copy-rationale]').addEventListener('click', () => copyElementText(rationale, 'Full rationale'));
+    document.querySelector('[data-print-sample]').addEventListener('click', () => window.print());
+  </script>
+</body>
+</html>
